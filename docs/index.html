@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NFL 4th-Down Decision Calculator</title>
+  <style>
+    :root { color-scheme: light; --navy:#102a43; --blue:#1769aa; --muted:#627d98; --card:#f5f7fa; }
+    * { box-sizing:border-box; } body { margin:0; font:16px system-ui,-apple-system,Segoe UI,sans-serif; color:var(--navy); background:#eef2f6; }
+    main { max-width:1100px; margin:0 auto; padding:28px 18px 50px; } h1 { margin:0 0 6px; } h2 { margin-top:0; } .subtitle { color:var(--muted); margin-top:0; }
+    .layout { display:grid; grid-template-columns:330px 1fr; gap:20px; align-items:start; } .panel { background:white; border-radius:12px; padding:20px; box-shadow:0 2px 10px #102a4314; }
+    label { display:block; font-weight:600; margin:12px 0 5px; } input,select { width:100%; padding:9px; border:1px solid #bcccdc; border-radius:6px; font:inherit; } button { width:100%; margin-top:18px; padding:11px; border:0; border-radius:6px; background:var(--blue); color:white; font-weight:700; cursor:pointer; }
+    .cards { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; } .card { background:var(--card); border-radius:9px; padding:16px; } .card h3 { margin:0; font-size:15px; color:var(--muted); } .value { font-size:30px; font-weight:800; margin-top:5px; }
+    .recommendation { margin-bottom:18px; padding:17px; border-radius:9px; background:#e8f5e9; } .recommendation h2 { margin:0 0 4px; }
+    table { border-collapse:collapse; width:100%; margin-top:18px; } td { border-bottom:1px solid #d9e2ec; padding:10px 4px; } td:last-child { text-align:right; font-weight:700; }
+    .note { margin-top:22px; color:var(--muted); font-size:14px; line-height:1.45; } .status { color:var(--muted); min-height:22px; }
+    @media (max-width:760px) { .layout { grid-template-columns:1fr; } .cards { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>NFL 4th-Down Decision Calculator</h1>
+  <p class="subtitle">Enter a game situation to compare going for it, punting, and attempting a field goal.</p>
+  <div class="layout">
+    <section class="panel">
+      <h2>Game situation</h2>
+      <label>Possession</label><select id="possession"><option value="home">Home team</option><option value="away">Away team</option></select>
+      <label>Quarter</label><select id="quarter"><option>1</option><option selected>2</option><option>3</option><option>4</option></select>
+      <label>Minutes left in quarter</label><input id="minutes" type="number" value="10" min="0" max="15">
+      <label>Seconds left in quarter</label><input id="seconds" type="number" value="0" min="0" max="59">
+      <label>Possession team's score differential</label><input id="score" type="number" value="0" min="-60" max="60">
+      <label>Yards from opponent goal line</label><input id="yardline" type="number" value="45" min="1" max="99">
+      <label>Yards to go</label><input id="distance" type="number" value="2" min="1" max="99">
+      <label>Offense timeouts</label><input id="offTimeouts" type="number" value="3" min="0" max="3">
+      <label>Defense timeouts</label><input id="defTimeouts" type="number" value="3" min="0" max="3">
+      <label>Home-team spread</label><input id="spread" type="number" value="0" step="0.5">
+      <label>Over/under total</label><input id="total" type="number" value="43" step="0.5">
+      <label>Stadium</label><select id="roof"><option value="outdoors">Outdoors</option><option value="dome">Dome</option><option value="retractable">Retractable roof</option></select>
+      <button id="calculate">Calculate</button>
+      <div class="status" id="status"></div>
+    </section>
+    <section class="panel">
+      <div class="recommendation"><h2 id="recommendation">Loading model lookup…</h2><div id="margin"></div></div>
+      <div class="cards"><div class="card"><h3>Go for it</h3><div class="value" id="go">—</div></div><div class="card"><h3>Punt</h3><div class="value" id="punt">—</div></div><div class="card"><h3>Field goal</h3><div class="value" id="fg">—</div></div></div>
+      <h2 style="margin-top:28px">Supporting calculations</h2>
+      <table><tbody>
+        <tr><td>Go-for-it boost vs. best alternative</td><td id="boost">—</td></tr>
+        <tr><td>Boot/punt probability</td><td id="boot">—</td></tr>
+        <tr><td>Go-for-it probability range</td><td id="range">—</td></tr>
+        <tr><td>Lookup observations represented</td><td id="observations">—</td></tr>
+      </tbody></table>
+      <p class="note">This GitHub Pages version uses a 2024 regular-season lookup table generated from nfl4th's precomputed model outputs and selects the closest modeled situation. It is a static approximation of the full R/Shiny calculator; the exact live nfl4th model remains available in <code>app.R</code>.</p>
+    </section>
+  </div>
+</main>
+<script>
+let lookup = [];
+const $ = id => document.getElementById(id);
+const n = id => Number($(id).value);
+const pct = x => `${(100*x).toFixed(1)}%`;
+const signed = x => `${x >= 0 ? '+' : ''}${x.toFixed(1)}`;
+function target() {
+  const q = n('quarter'), sec = n('minutes')*60+n('seconds');
+  return { time_bin: Math.max(0, Math.min(6, Math.floor((q <= 2 ? sec+1800 : sec)/600))), score_bin: Math.max(-21, Math.min(21, 7*Math.round(n('score')/7))), yardline_bin: Math.max(5, Math.min(95, 5*Math.round(n('yardline')/5))), distance_bin: Math.max(1, Math.min(11, n('distance'))), spread_bin: Math.max(-14, Math.min(14, 3*Math.round((n('possession') ===  'home' ? n('spread') : -n('spread'))/3))), total_bin: 5*Math.round(n('total')/5), roof_bin: $('roof').value };
+}
+function choose() {
+  const t=target(); let rows=lookup.filter(r=>r.roof_bin===t.roof_bin && [r.go_wp,r.punt_wp,r.fg_wp].every(Number.isFinite)); if(!rows.length) rows=lookup.filter(r=>[r.go_wp,r.punt_wp,r.fg_wp].every(Number.isFinite));
+  const weights={time_bin:1.4,score_bin:.9,yardline_bin:1.2,distance_bin:1.6,spread_bin:.4,total_bin:.2};
+  rows.sort((a,b)=>Object.keys(weights).reduce((x,k)=>x+weights[k]*Math.abs(a[k]-t[k]),0)-Object.keys(weights).reduce((x,k)=>x+weights[k]*Math.abs(b[k]-t[k]),0)); return rows[0];
+}
+function calculate() { if(!lookup.length)return; const r=choose(); const vals={"Go for it":r.go_wp,"Punt":r.punt_wp,"Field goal":r.fg_wp}; const order=Object.entries(vals).sort((a,b)=>b[1]-a[1]); $('recommendation').textContent=`Model recommendation: ${order[0][0]}`; $('margin').textContent=`Lead over next-best option: ${(100*(order[0][1]-order[1][1])).toFixed(1)} percentage points`; $('go').textContent=pct(r.go_wp); $('punt').textContent=pct(r.punt_wp); $('fg').textContent=pct(r.fg_wp); $('boost').textContent=`${signed(r.go_boost)} percentage points`; $('boot').textContent=`${Number(r.boot_pct).toFixed(1)}%`; $('range').textContent=`${Number(r.go_boost_lo).toFixed(1)} to ${Number(r.go_boost_hi).toFixed(1)} percentage points`; $('observations').textContent=r.n.toLocaleString(); }
+fetch('nfl4th_lookup.json').then(r=>r.json()).then(data=>{lookup=data; $('status').textContent='Model lookup loaded.'; calculate();}).catch(()=>{$('status').textContent='Could not load model lookup.';}); $('calculate').addEventListener('click',calculate);
+</script>
+</body></html>

@@ -1,2 +1,42 @@
 # NFL-4th-Down-Decision-Tool
 Tool that determines whether or not to go for it on 4th down in the NFL
+
+## nflverse setup
+
+The local `data/pbp/` directory contains Parquet play-by-play files for seasons 1999–2026. The directory is intentionally ignored by Git because the archive is approximately 548 MB.
+
+R 4.6.2 and the official `nflverse` package family are installed. To install the packages on another machine, run:
+
+```r
+Rscript code/install_nflverse.R
+```
+
+To download or update seasons, run:
+
+```r
+Rscript code/download_pbp.R 1999 2026
+```
+
+The downloader skips files that already exist.
+
+To run the fourth-down analysis and create a CSV summary:
+
+```r
+Rscript code/analyze_nfl4th.R 2024
+```
+
+The result is written to `outputs/nfl4th_summary_2024.csv`. Multiple seasons can be supplied, for example `Rscript code/analyze_nfl4th.R 2022 2023 2024`.
+
+## Run the website
+
+From the project directory, run:
+
+```r
+shiny::runApp()
+```
+
+Then open the local address printed by R. The app is in `app.R` and uses the downloaded 2024 Parquet file as a local data template while calculating the entered situation with the `nfl4th` models.
+
+## GitHub Pages version
+
+The static version is in `docs/index.html`. It uses `docs/nfl4th_lookup.json`, a lookup table generated from 2024 `nfl4th` outputs, so it can run on GitHub Pages without an R server. Enable GitHub Pages in repository settings with the `main` branch and `/docs` folder.

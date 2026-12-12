@@ -1,0 +1,6 @@
+user_lib <- file.path(Sys.getenv("LOCALAPPDATA"), "R", "win-library", paste(R.version[["major"]], strsplit(R.version[["minor"]], "\\.")[[1]][1], sep = "."))
+dir.create(user_lib, recursive = TRUE, showWarnings = FALSE)
+.libPaths(c(user_lib, .libPaths()))
+options(repos = c(CRAN = "https://cloud.r-project.org"))
+install.packages(c("arrow", "tzdb", "shiny", "nflverse"), lib = user_lib)
+cat("Installed nflverse packages in:", user_lib, "\n")
