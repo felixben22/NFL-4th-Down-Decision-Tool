@@ -39,4 +39,4 @@ Then open the local address printed by R. The app is in `app.R` and uses the dow
 
 ## GitHub Pages version
 
-The static version is in `docs/index.html`. It uses `docs/nfl4th_lookup.json`, a lookup table generated from 2024 `nfl4th` outputs, so it can run on GitHub Pages without an R server. Enable GitHub Pages in repository settings with the `main` branch and `/docs` folder.
+The static version is in `docs/index.html`. It uses `docs/nfl4th_lookup.json`, a lookup table generated from 2024 `nfl4th` outputs, so it can run on GitHub Pages without an R server. It displays the expected win probability for going, punting, and kicking, plus conversion/failure outcomes and field-goal make/miss outcomes. Enable GitHub Pages in repository settings with the `bento` branch and `/docs` folder.

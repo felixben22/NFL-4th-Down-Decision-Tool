@@ -45,8 +45,12 @@
       <h2 style="margin-top:28px">Supporting calculations</h2>
       <table><tbody>
         <tr><td>Go-for-it boost vs. best alternative</td><td id="boost">—</td></tr>
-        <tr><td>Boot/punt probability</td><td id="boot">—</td></tr>
-        <tr><td>Go-for-it probability range</td><td id="range">—</td></tr>
+        <tr><td>Go-for-it conversion probability</td><td id="conversion">—</td></tr>
+        <tr><td>Go-for-it win probability if conversion succeeds</td><td id="success">—</td></tr>
+        <tr><td>Go-for-it win probability if conversion fails</td><td id="failure">—</td></tr>
+        <tr><td>Field-goal make probability</td><td id="make">—</td></tr>
+        <tr><td>Win probability if field goal is made</td><td id="made">—</td></tr>
+        <tr><td>Win probability if field goal is missed</td><td id="missed">—</td></tr>
         <tr><td>Lookup observations represented</td><td id="observations">—</td></tr>
       </tbody></table>
       <p class="note">This GitHub Pages version uses a 2024 regular-season lookup table generated from nfl4th's precomputed model outputs and selects the closest modeled situation. It is a static approximation of the full R/Shiny calculator; the exact live nfl4th model remains available in <code>app.R</code>.</p>
@@ -68,7 +72,7 @@ function choose() {
   const weights={time_bin:1.4,score_bin:.9,yardline_bin:1.2,distance_bin:1.6,spread_bin:.4,total_bin:.2};
   rows.sort((a,b)=>Object.keys(weights).reduce((x,k)=>x+weights[k]*Math.abs(a[k]-t[k]),0)-Object.keys(weights).reduce((x,k)=>x+weights[k]*Math.abs(b[k]-t[k]),0)); return rows[0];
 }
-function calculate() { if(!lookup.length)return; const r=choose(); const vals={"Go for it":r.go_wp,"Punt":r.punt_wp,"Field goal":r.fg_wp}; const order=Object.entries(vals).sort((a,b)=>b[1]-a[1]); $('recommendation').textContent=`Model recommendation: ${order[0][0]}`; $('margin').textContent=`Lead over next-best option: ${(100*(order[0][1]-order[1][1])).toFixed(1)} percentage points`; $('go').textContent=pct(r.go_wp); $('punt').textContent=pct(r.punt_wp); $('fg').textContent=pct(r.fg_wp); $('boost').textContent=`${signed(r.go_boost)} percentage points`; $('boot').textContent=`${Number(r.boot_pct).toFixed(1)}%`; $('range').textContent=`${Number(r.go_boost_lo).toFixed(1)} to ${Number(r.go_boost_hi).toFixed(1)} percentage points`; $('observations').textContent=r.n.toLocaleString(); }
+function calculate() { if(!lookup.length)return; const r=choose(); const vals={"Go for it":r.go_wp,"Punt":r.punt_wp,"Field goal":r.fg_wp}; const order=Object.entries(vals).sort((a,b)=>b[1]-a[1]); $('recommendation').textContent=`Model recommendation: ${order[0][0]}`; $('margin').textContent=`Lead over next-best option: ${(100*(order[0][1]-order[1][1])).toFixed(1)} percentage points`; $('go').textContent=pct(r.go_wp); $('punt').textContent=pct(r.punt_wp); $('fg').textContent=pct(r.fg_wp); $('boost').textContent=`${signed(r.go_boost)} percentage points`; $('conversion').textContent=pct(r.first_down_prob); $('success').textContent=pct(r.wp_succeed); $('failure').textContent=pct(r.wp_fail); $('make').textContent=pct(r.fg_make_prob); $('made').textContent=pct(r.make_fg_wp); $('missed').textContent=pct(r.miss_fg_wp); $('observations').textContent=r.n.toLocaleString(); }
 fetch('nfl4th_lookup.json').then(r=>r.json()).then(data=>{lookup=data; $('status').textContent='Model lookup loaded.'; calculate();}).catch(()=>{$('status').textContent='Could not load model lookup.';}); $('calculate').addEventListener('click',calculate);
 </script>
 </body></html>

@@ -4,10 +4,11 @@ suppressPackageStartupMessages({
   library(nfl4th)
   library(dplyr)
   library(jsonlite)
+  library(arrow)
 })
 options(nflreadr.prefer = "parquet")
 
-pbp <- load_4th_pbp(2024, fast = TRUE) %>%
+lookup <- load_4th_pbp(2024, fast = TRUE) %>%
   filter(down == 4, !is.na(posteam), season_type == "REG") %>%
   mutate(
     time_bin = pmax(0, pmin(6, floor(game_seconds_remaining / 600))),
@@ -33,6 +34,43 @@ pbp <- load_4th_pbp(2024, fast = TRUE) %>%
   ) %>%
   mutate(across(where(is.numeric), ~ ifelse(is.nan(.x), NA, .x)))
 
+# Recalculate outcome-level fields for representative points in each lookup bin.
+raw <- read_parquet(file.path("data", "pbp", "play_by_play_2024.parquet"))
+base <- raw %>% filter(!is.na(posteam), down == 4) %>% slice(1)
+n <- nrow(lookup)
+rows <- base[rep(1, n), ]
+game_seconds <- lookup$time_bin * 600 + 300
+qtr <- ifelse(game_seconds > 2700, 1, ifelse(game_seconds > 1800, 2, ifelse(game_seconds > 900, 3, 4)))
+quarter_seconds <- ifelse(qtr == 1, game_seconds - 2700, ifelse(qtr == 2, game_seconds - 1800, ifelse(qtr == 3, game_seconds - 900, game_seconds)))
+model_roof <- lookup$roof_bin
+rows <- rows %>% mutate(
+  home_team = "BUF", away_team = "ARI", posteam = "BUF", defteam = "ARI",
+  down = 4, ydstogo = lookup$distance_bin, yardline_100 = lookup$yardline_bin,
+  score_differential = lookup$score_bin, qtr = qtr,
+  quarter_seconds_remaining = quarter_seconds,
+  half_seconds_remaining = ifelse(qtr %% 2 == 1, quarter_seconds + 900, quarter_seconds),
+  game_seconds_remaining = game_seconds,
+  posteam_timeouts_remaining = 3, defteam_timeouts_remaining = 3,
+  home_timeouts_remaining = 3, away_timeouts_remaining = 3,
+  spread_line = lookup$spread_bin, total_line = lookup$total_bin,
+  home_total = (total_line + spread_line) / 2,
+  away_total = (total_line - spread_line) / 2,
+  posteam_spread = lookup$spread_bin, posteam_total = home_total,
+  era3 = 0, era4 = 1, outdoors = as.integer(model_roof == "outdoors"),
+  retractable = as.integer(model_roof == "retractable"), dome = as.integer(model_roof == "dome"),
+  roof = model_roof, fg_model_roof = ifelse(model_roof == "outdoors", "11", "01"),
+  sp = 0, runoff = 0, home_receive_2h_ko = 0, end_of_half = 0,
+  elapsed_share = (3600 - game_seconds) / 3600,
+  spread_time = lookup$spread_bin * exp(-4 * (3600 - game_seconds) / 3600),
+  Diff_Time_Ratio = lookup$score_bin / exp(-4 * (3600 - game_seconds) / 3600),
+  home_score_differential = lookup$score_bin, home_posteam = 1,
+  home_yardline_100 = lookup$yardline_bin, home_ep = 0, original_posteam = "BUF"
+)
+outcomes <- nfl4th:::add_probs(rows) %>% transmute(
+  first_down_prob, wp_fail, wp_succeed, fg_make_prob, make_fg_wp, miss_fg_wp
+)
+lookup <- bind_cols(lookup, outcomes)
+
 dir.create("docs", showWarnings = FALSE)
-write_json(pbp, "docs/nfl4th_lookup.json", dataframe = "rows", auto_unbox = TRUE, na = "null", digits = 6)
-cat("Wrote", nrow(pbp), "lookup rows.\n")
+write_json(lookup, "docs/nfl4th_lookup.json", dataframe = "rows", auto_unbox = TRUE, na = "null", digits = 6)
+cat("Wrote", nrow(lookup), "lookup rows.\n")
