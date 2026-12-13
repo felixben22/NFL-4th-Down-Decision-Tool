@@ -70,6 +70,7 @@ function target() {
 }
 function choose() {
   const t=target(); let rows=lookup.filter(r=>[r.go_wp,r.punt_wp,r.fg_wp].every(Number.isFinite));
+  const exact=rows.find(r=>r.quarter_bin===t.quarter_bin && r.fourth_time_bin===t.fourth_time_bin && r.score_bin===t.score_bin && r.yardline_bin===t.yardline_bin && r.distance_bin===t.distance_bin); if(exact)return exact;
   const weights={quarter_bin:2.0,fourth_time_bin:1.4,score_bin:.9,yardline_bin:1.2,distance_bin:1.6};
   rows.sort((a,b)=>Object.keys(weights).reduce((x,k)=>x+weights[k]*Math.abs(a[k]-t[k]),0)-Object.keys(weights).reduce((x,k)=>x+weights[k]*Math.abs(b[k]-t[k]),0)); return rows[0];
 }

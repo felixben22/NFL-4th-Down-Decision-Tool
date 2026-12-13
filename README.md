@@ -62,7 +62,9 @@ The static website uses four inputs: time remaining, score differential, yards f
 - Yardline: the nearest center among `100, 85, 70, 55, 50, 45, 40, 35, 30, 25, 20, 15, 10, 5, 1`.
 - Yards to go: exact values from 1–10, with 11 representing 11 or more.
 
-The website’s probability lookup is generated with `nfl4th` for fourth-down plays from 2014–2025. All usable modeled plays in the same bin are averaged to produce:
+The website’s probability lookup is generated with `nfl4th` for fourth-down situations from 2014–2025. Each bin is sent through the model separately using neutral market/stadium defaults, and produces:
+
+The lookup contains the complete Cartesian grid of possible time, score, yardline, and distance bins. Therefore every possible input combination has a calculated model result, even when its historical observation count is zero. The `n` field records how many historical plays matched each bin.
 
 - `go_wp`: expected win probability after going for it.
 - `punt_wp`: expected win probability after punting.
