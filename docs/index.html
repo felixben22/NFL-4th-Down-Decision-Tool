@@ -53,7 +53,7 @@
         <tr><td>Win probability if field goal is missed</td><td id="missed">—</td></tr>
         <tr><td>Lookup observations represented</td><td id="observations">—</td></tr>
       </tbody></table>
-      <p class="note">This GitHub Pages version uses a 2024 regular-season lookup table generated from nfl4th's precomputed model outputs and selects the closest modeled situation. It is a static approximation of the full R/Shiny calculator; the exact live nfl4th model remains available in <code>app.R</code>.</p>
+      <p class="note">Time is grouped by quarter, with two-minute buckets in the fourth quarter. Score uses exact bins from -3 through 3, then seven-point bins through ±21. This GitHub Pages version uses a 2024 regular-season lookup table generated from nfl4th's precomputed model outputs and selects the closest modeled situation. It is a static approximation of the full R/Shiny calculator; the exact live nfl4th model remains available in <code>app.R</code>.</p>
     </section>
   </div>
 </main>
@@ -65,11 +65,13 @@ const pct = x => `${(100*x).toFixed(1)}%`;
 const signed = x => `${x >= 0 ? '+' : ''}${x.toFixed(1)}`;
 function target() {
   const q = n('quarter'), sec = n('minutes')*60+n('seconds');
-  return { time_bin: Math.max(0, Math.min(6, Math.floor((q <= 2 ? sec+1800 : sec)/600))), score_bin: Math.max(-21, Math.min(21, 7*Math.round(n('score')/7))), yardline_bin: Math.max(5, Math.min(95, 5*Math.round(n('yardline')/5))), distance_bin: Math.max(1, Math.min(11, n('distance'))), spread_bin: Math.max(-14, Math.min(14, 3*Math.round((n('possession') ===  'home' ? n('spread') : -n('spread'))/3))), total_bin: 5*Math.round(n('total')/5), roof_bin: $('roof').value };
+  const score = n('score');
+  const scoreBin = score >= -3 && score <= 3 ? Math.round(score) : Math.max(-21, Math.min(21, 7*Math.round(score/7)));
+  return { quarter_bin:q, fourth_time_bin:q === 4 ? Math.min(7, Math.floor(sec/120)) : 0, score_bin:scoreBin, yardline_bin: Math.max(5, Math.min(95, 5*Math.round(n('yardline')/5))), distance_bin: Math.max(1, Math.min(11, n('distance'))), spread_bin: Math.max(-14, Math.min(14, 3*Math.round((n('possession') === 'home' ? n('spread') : -n('spread'))/3))), total_bin: 5*Math.round(n('total')/5), roof_bin: $('roof').value };
 }
 function choose() {
   const t=target(); let rows=lookup.filter(r=>r.roof_bin===t.roof_bin && [r.go_wp,r.punt_wp,r.fg_wp].every(Number.isFinite)); if(!rows.length) rows=lookup.filter(r=>[r.go_wp,r.punt_wp,r.fg_wp].every(Number.isFinite));
-  const weights={time_bin:1.4,score_bin:.9,yardline_bin:1.2,distance_bin:1.6,spread_bin:.4,total_bin:.2};
+  const weights={quarter_bin:2.0,fourth_time_bin:1.4,score_bin:.9,yardline_bin:1.2,distance_bin:1.6,spread_bin:.4,total_bin:.2};
   rows.sort((a,b)=>Object.keys(weights).reduce((x,k)=>x+weights[k]*Math.abs(a[k]-t[k]),0)-Object.keys(weights).reduce((x,k)=>x+weights[k]*Math.abs(b[k]-t[k]),0)); return rows[0];
 }
 function calculate() { if(!lookup.length)return; const r=choose(); const vals={"Go for it":r.go_wp,"Punt":r.punt_wp,"Field goal":r.fg_wp}; const order=Object.entries(vals).sort((a,b)=>b[1]-a[1]); $('recommendation').textContent=`Model recommendation: ${order[0][0]}`; $('margin').textContent=`Lead over next-best option: ${(100*(order[0][1]-order[1][1])).toFixed(1)} percentage points`; $('go').textContent=pct(r.go_wp); $('punt').textContent=pct(r.punt_wp); $('fg').textContent=pct(r.fg_wp); $('boost').textContent=`${signed(r.go_boost)} percentage points`; $('conversion').textContent=pct(r.first_down_prob); $('success').textContent=pct(r.wp_succeed); $('failure').textContent=pct(r.wp_fail); $('make').textContent=pct(r.fg_make_prob); $('made').textContent=pct(r.make_fg_wp); $('missed').textContent=pct(r.miss_fg_wp); $('observations').textContent=r.n.toLocaleString(); }

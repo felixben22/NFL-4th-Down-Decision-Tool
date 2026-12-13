@@ -9,17 +9,18 @@ suppressPackageStartupMessages({
 options(nflreadr.prefer = "parquet")
 
 lookup <- load_4th_pbp(2024, fast = TRUE) %>%
-  filter(down == 4, !is.na(posteam), season_type == "REG") %>%
+  filter(down == 4, !is.na(posteam), season_type == "REG", qtr <= 4) %>%
   mutate(
-    time_bin = pmax(0, pmin(6, floor(game_seconds_remaining / 600))),
-    score_bin = pmax(-21, pmin(21, 7 * round(score_differential / 7))),
+    quarter_bin = qtr,
+    fourth_time_bin = ifelse(qtr == 4, pmin(7, floor(quarter_seconds_remaining / 120)), 0),
+    score_bin = pmax(-21, pmin(21, ifelse(score_differential >= -3 & score_differential <= 3, score_differential, 7 * round(score_differential / 7)))),
     yardline_bin = pmax(5, pmin(95, 5 * round(yardline_100 / 5))),
     distance_bin = pmin(11, pmax(1, ydstogo)),
     spread_bin = pmax(-14, pmin(14, 3 * round(ifelse(posteam == home_team, spread_line, -spread_line) / 3))),
     total_bin = 5 * round(total_line / 5),
     roof_bin = case_when(roof == "dome" ~ "dome", roof == "retractable" ~ "retractable", TRUE ~ "outdoors")
   ) %>%
-  group_by(time_bin, score_bin, yardline_bin, distance_bin, spread_bin, total_bin, roof_bin) %>%
+  group_by(quarter_bin, fourth_time_bin, score_bin, yardline_bin, distance_bin, spread_bin, total_bin, roof_bin) %>%
   summarise(
     n = n(),
     go_wp = mean(go_wp, na.rm = TRUE),
@@ -39,9 +40,9 @@ raw <- read_parquet(file.path("data", "pbp", "play_by_play_2024.parquet"))
 base <- raw %>% filter(!is.na(posteam), down == 4) %>% slice(1)
 n <- nrow(lookup)
 rows <- base[rep(1, n), ]
-game_seconds <- lookup$time_bin * 600 + 300
-qtr <- ifelse(game_seconds > 2700, 1, ifelse(game_seconds > 1800, 2, ifelse(game_seconds > 900, 3, 4)))
-quarter_seconds <- ifelse(qtr == 1, game_seconds - 2700, ifelse(qtr == 2, game_seconds - 1800, ifelse(qtr == 3, game_seconds - 900, game_seconds)))
+qtr <- lookup$quarter_bin
+quarter_seconds <- ifelse(qtr == 4, lookup$fourth_time_bin * 120 + 60, 450)
+game_seconds <- ifelse(qtr == 1, quarter_seconds + 2700, ifelse(qtr == 2, quarter_seconds + 1800, ifelse(qtr == 3, quarter_seconds + 900, quarter_seconds)))
 model_roof <- lookup$roof_bin
 rows <- rows %>% mutate(
   home_team = "BUF", away_team = "ARI", posteam = "BUF", defteam = "ARI",
