@@ -8,7 +8,7 @@ suppressPackageStartupMessages({
 })
 options(nflreadr.prefer = "parquet")
 
-lookup <- load_4th_pbp(2024, fast = TRUE) %>%
+source_pbp <- load_4th_pbp(2024, fast = TRUE) %>%
   filter(down == 4, !is.na(posteam), season_type == "REG", qtr <= 4) %>%
   mutate(
     quarter_bin = qtr,
@@ -20,6 +20,16 @@ lookup <- load_4th_pbp(2024, fast = TRUE) %>%
     total_bin = 5 * round(total_line / 5),
     roof_bin = case_when(roof == "dome" ~ "dome", roof == "retractable" ~ "retractable", TRUE ~ "outdoors")
   ) %>%
+  mutate(
+    action = case_when(
+      play_type_nfl == "PUNT" ~ "Punt",
+      play_type_nfl == "FIELD_GOAL" ~ "Field goal",
+      play_type_nfl %in% c("PASS", "RUSH", "SACK", "INTERCEPTION") ~ "Go for it",
+      TRUE ~ "Other"
+    )
+  )
+
+lookup <- source_pbp %>%
   group_by(quarter_bin, fourth_time_bin, score_bin, yardline_bin, distance_bin, spread_bin, total_bin, roof_bin) %>%
   summarise(
     n = n(),
@@ -72,6 +82,10 @@ outcomes <- nfl4th:::add_probs(rows) %>% transmute(
 )
 lookup <- bind_cols(lookup, outcomes)
 
+bin_plays <- source_pbp %>%
+  select(quarter_bin, fourth_time_bin, score_bin, yardline_bin, distance_bin, spread_bin, total_bin, roof_bin, game_date, week, game_id, play_id, posteam, defteam, play_type_nfl, action, desc, ydstogo, yardline_100, score_differential)
+
 dir.create("docs", showWarnings = FALSE)
 write_json(lookup, "docs/nfl4th_lookup.json", dataframe = "rows", auto_unbox = TRUE, na = "null", digits = 6)
+write_json(bin_plays, "docs/nfl4th_bin_plays.json", dataframe = "rows", auto_unbox = TRUE, na = "null", digits = 6)
 cat("Wrote", nrow(lookup), "lookup rows.\n")

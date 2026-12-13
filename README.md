@@ -27,6 +27,16 @@ Rscript code/analyze_nfl4th.R 2024
 
 The result is written to `outputs/nfl4th_summary_2024.csv`. Multiple seasons can be supplied, for example `Rscript code/analyze_nfl4th.R 2022 2023 2024`.
 
+## Linear regression test
+
+To fit a linear probability model using fourth-quarter fourth-down plays from every locally downloaded season and test it against the actual game winner, run:
+
+```r
+Rscript code/linear_model_4th_down.R
+```
+
+The script holds out 20% of games for testing and writes metrics, coefficients, and test predictions under `outputs/`. It reports RMSE, MAE, Brier score, and classification accuracy, with the existing nflfastR `wp` value included as a benchmark. Specific seasons can still be supplied as arguments.
+
 ## Run the website
 
 From the project directory, run:
@@ -39,4 +49,4 @@ Then open the local address printed by R. The app is in `app.R` and uses the dow
 
 ## GitHub Pages version
 
-The static version is in `docs/index.html`. It uses `docs/nfl4th_lookup.json`, a lookup table generated from 2024 `nfl4th` outputs, so it can run on GitHub Pages without an R server. It displays the expected win probability for going, punting, and kicking, plus conversion/failure outcomes and field-goal make/miss outcomes. Its time bins are quarter-level except for two-minute fourth-quarter bins; its score bins are exact from -3 through 3, then seven-point bins through ±21. Enable GitHub Pages in repository settings with the `bento` branch and `/docs` folder.
+The static version is in `docs/index.html`. It uses `docs/nfl4th_lookup.json`, a lookup table generated from 2024 `nfl4th` outputs, so it can run on GitHub Pages without an R server. It displays the expected win probability for going, punting, and kicking, plus conversion/failure outcomes and field-goal make/miss outcomes. It also lists the actual 2024 plays in the selected bin from `docs/nfl4th_bin_plays.json`. Its time bins are quarter-level except for two-minute fourth-quarter bins; its score bins are exact from -3 through 3, then seven-point bins through ±21. Enable GitHub Pages in repository settings with the `bento` branch and `/docs` folder.
