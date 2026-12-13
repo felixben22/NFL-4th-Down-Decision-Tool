@@ -1,11 +1,11 @@
 user_lib <- file.path(Sys.getenv("LOCALAPPDATA"), "R", "win-library", "4.6")
 .libPaths(c(user_lib, .libPaths()))
-suppressPackageStartupMessages({ library(nfl4th); library(dplyr); library(jsonlite) })
+suppressPackageStartupMessages({ library(nfl4th); library(dplyr); library(jsonlite); library(arrow) })
 options(nflreadr.prefer = "parquet")
 
 seasons <- 2014:2025
 source_pbp <- bind_rows(lapply(seasons, function(season) load_4th_pbp(season, fast = TRUE))) %>%
-  filter(season_type == "REG", down == 4, !is.na(posteam), qtr == 4) %>%
+  filter(down == 4, !is.na(posteam), qtr == 4) %>%
   filter(is.finite(spread_line), is.finite(total_line), is.finite(ydstogo), is.finite(yardline_100), yardline_100 >= 50)
 
 offense_is_home <- source_pbp$posteam == source_pbp$home_team
@@ -40,8 +40,24 @@ lookup <- modeled_pbp %>% group_by(quarter_bin, fourth_time_bin, score_bin, yard
   make_fg_wp = mean(make_fg_wp, na.rm = TRUE), miss_fg_wp = mean(miss_fg_wp, na.rm = TRUE), .groups = "drop") %>%
   mutate(across(where(is.numeric), ~ ifelse(is.nan(.x), NA, .x)))
 
-bin_plays <- modeled_pbp %>% select(quarter_bin, fourth_time_bin, score_bin, yardline_bin, distance_bin, spread_bin, total_bin, roof_bin, season, game_date, week, game_id, play_id, posteam, defteam, play_type_nfl, action, desc, ydstogo, yardline_100, score_differential)
+history <- bind_rows(lapply(1999:2025, function(season) {
+  read_parquet(file.path("data", "pbp", paste0("play_by_play_", season, ".parquet")), col_select = c("season", "season_type", "down", "qtr", "posteam", "home_team", "away_team", "yardline_100", "ydstogo", "score_differential", "quarter_seconds_remaining", "spread_line", "total_line", "roof", "game_date", "week", "game_id", "play_id", "defteam", "play_type_nfl", "desc"))
+})) %>%
+  filter(down == 4, qtr == 4, !is.na(posteam), is.finite(yardline_100), yardline_100 >= 50) %>%
+  mutate(
+    quarter_bin = 4,
+    fourth_time_bin = pmin(7, floor(quarter_seconds_remaining / 120)),
+    score_bin = pmax(-21, pmin(21, ifelse(score_differential >= -3 & score_differential <= 3, score_differential, 7 * round(score_differential / 7)))),
+    yardline_bin = case_when(yardline_100 >= 85 ~ 100, yardline_100 >= 70 ~ 85, yardline_100 >= 55 ~ 70, TRUE ~ 50),
+    distance_bin = pmin(11, pmax(1, ydstogo)),
+    posteam_spread = ifelse(posteam == home_team, spread_line, -spread_line),
+    spread_bin = ifelse(is.finite(posteam_spread), pmax(-14, pmin(14, 3 * round(posteam_spread / 3))), NA),
+    total_bin = ifelse(is.finite(total_line), 5 * round(total_line / 5), NA),
+    roof_bin = case_when(roof == "dome" ~ "dome", roof %in% c("retractable", "open", "closed") ~ "retractable", TRUE ~ "outdoors"),
+    action = case_when(play_type_nfl == "PUNT" ~ "Punt", play_type_nfl == "FIELD_GOAL" ~ "Field goal", play_type_nfl %in% c("PASS", "RUSH", "SACK", "INTERCEPTION") ~ "Go for it", TRUE ~ "Other")
+  )
+bin_plays <- history %>% select(quarter_bin, fourth_time_bin, score_bin, yardline_bin, distance_bin, spread_bin, total_bin, roof_bin, season, game_date, week, game_id, play_id, posteam, defteam, play_type_nfl, action, desc, ydstogo, yardline_100, score_differential)
 dir.create("docs", showWarnings = FALSE)
 write_json(lookup, "docs/nfl4th_lookup.json", dataframe = "rows", auto_unbox = TRUE, na = "null", digits = 6)
 write_json(bin_plays, "docs/nfl4th_bin_plays.json", dataframe = "rows", auto_unbox = TRUE, na = "null", digits = 6)
-cat("Wrote", nrow(lookup), "lookup bins from", nrow(modeled_pbp), "modeled plays across", paste(range(seasons), collapse = "-"), ".\n")
+cat("Wrote", nrow(lookup), "lookup bins from", nrow(modeled_pbp), "modeled plays across", paste(range(seasons), collapse = "-"), "and", nrow(history), "historical plays across 1999-2025.\n")
