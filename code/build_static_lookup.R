@@ -34,7 +34,7 @@ modeled_pbp <- nfl4th:::add_probs(source_pbp) %>% mutate(
   action = case_when(play_type_nfl == "PUNT" ~ "Punt", play_type_nfl == "FIELD_GOAL" ~ "Field goal", play_type_nfl %in% c("PASS", "RUSH", "SACK", "INTERCEPTION") ~ "Go for it", TRUE ~ "Other")
 )
 
-lookup <- modeled_pbp %>% group_by(quarter_bin, fourth_time_bin, score_bin, yardline_bin, distance_bin, spread_bin, total_bin, roof_bin) %>% summarise(
+lookup <- modeled_pbp %>% group_by(quarter_bin, fourth_time_bin, score_bin, yardline_bin, distance_bin) %>% summarise(
   n = n(), go_wp = mean(go_wp, na.rm = TRUE), punt_wp = mean(punt_wp, na.rm = TRUE), fg_wp = mean(fg_wp, na.rm = TRUE),
   go_boost = mean(100 * (go_wp - pmax(punt_wp, fg_wp)), na.rm = TRUE), first_down_prob = mean(first_down_prob, na.rm = TRUE),
   wp_fail = mean(wp_fail, na.rm = TRUE), wp_succeed = mean(wp_succeed, na.rm = TRUE), fg_make_prob = mean(fg_make_prob, na.rm = TRUE),

@@ -30,9 +30,6 @@
       <label>Possession team's score differential</label><input id="score" type="number" value="0" min="-60" max="60">
       <label>Yards from opponent goal line</label><input id="yardline" type="number" value="65" min="1" max="100">
       <label>Yards to go</label><input id="distance" type="number" value="2" min="1" max="99">
-      <label>Home-team spread</label><input id="spread" type="number" value="0" step="0.5">
-      <label>Over/under total</label><input id="total" type="number" value="43" step="0.5">
-      <label>Stadium</label><select id="roof"><option value="outdoors">Outdoors</option><option value="dome">Dome</option><option value="retractable">Retractable roof</option></select>
       <button id="calculate">Calculate</button>
       <div class="status" id="status"></div>
     </section>
@@ -53,7 +50,7 @@
       <h2 style="margin-top:28px">Plays in the selected bin</h2>
       <div class="status" id="playsSummary"></div>
       <div style="overflow:auto;max-height:430px"><table><thead><tr><th>Date</th><th>Teams</th><th>Action</th><th>Description</th></tr></thead><tbody id="playsBody"></tbody></table></div>
-      <p class="note">The historical play table uses fourth-quarter plays from 1999–2025. The calculated nfl4th probability lookup uses 2014–2025, which is the supported range for the fourth-down decision model. Yardline values are assigned to the nearest bin center: 100, 85, 70, 55, 50, 45, 40, 35, 30, 25, 20, 15, 10, 5, or 1 yard from the opponent’s goal line. Time uses two-minute fourth-quarter buckets; score uses exact bins from -3 through 3, then seven-point bins through ±21. This is a static approximation of the full R/Shiny calculator; the exact live nfl4th model remains available in <code>app.R</code>.</p>
+      <p class="note">The historical play table uses fourth-quarter plays from 1999–2025. The calculated nfl4th probability lookup uses 2014–2025, which is the supported range for the fourth-down decision model. Spread, total, and stadium are averaged across the historical points in each bin rather than entered separately. Yardline values are assigned to the nearest bin center: 100, 85, 70, 55, 50, 45, 40, 35, 30, 25, 20, 15, 10, 5, or 1 yard from the opponent’s goal line. Time uses two-minute fourth-quarter buckets; score uses exact bins from -3 through 3, then seven-point bins through ±21. This is a static approximation of the full R/Shiny calculator; the exact live nfl4th model remains available in <code>app.R</code>.</p>
     </section>
   </div>
 </main>
@@ -70,11 +67,11 @@ function target() {
   const yardline = n('yardline');
   const yardlineCenters = [100,85,70,55,50,45,40,35,30,25,20,15,10,5,1];
   const yardlineBin = yardlineCenters.reduce((best, value) => Math.abs(value-yardline) < Math.abs(best-yardline) ? value : best, yardlineCenters[0]);
-  return { quarter_bin:4, fourth_time_bin:Math.min(7, Math.floor(sec/120)), score_bin:scoreBin, yardline_bin:yardlineBin, distance_bin: Math.max(1, Math.min(11, n('distance'))), spread_bin: Math.max(-14, Math.min(14, 3*Math.round((n('possession') === 'home' ? n('spread') : -n('spread'))/3))), total_bin: 5*Math.round(n('total')/5), roof_bin: $('roof').value };
+  return { quarter_bin:4, fourth_time_bin:Math.min(7, Math.floor(sec/120)), score_bin:scoreBin, yardline_bin:yardlineBin, distance_bin: Math.max(1, Math.min(11, n('distance'))) };
 }
 function choose() {
-  const t=target(); let rows=lookup.filter(r=>r.roof_bin===t.roof_bin && [r.go_wp,r.punt_wp,r.fg_wp].every(Number.isFinite)); if(!rows.length) rows=lookup.filter(r=>[r.go_wp,r.punt_wp,r.fg_wp].every(Number.isFinite));
-  const weights={quarter_bin:2.0,fourth_time_bin:1.4,score_bin:.9,yardline_bin:1.2,distance_bin:1.6,spread_bin:.4,total_bin:.2};
+  const t=target(); let rows=lookup.filter(r=>[r.go_wp,r.punt_wp,r.fg_wp].every(Number.isFinite));
+  const weights={quarter_bin:2.0,fourth_time_bin:1.4,score_bin:.9,yardline_bin:1.2,distance_bin:1.6};
   rows.sort((a,b)=>Object.keys(weights).reduce((x,k)=>x+weights[k]*Math.abs(a[k]-t[k]),0)-Object.keys(weights).reduce((x,k)=>x+weights[k]*Math.abs(b[k]-t[k]),0)); return rows[0];
 }
 function esc(value) { return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
