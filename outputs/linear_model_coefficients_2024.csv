@@ -1,0 +1,16 @@
+"term","estimate"
+"(Intercept)",0.751786026424399
+"qtr2",-0.0650024501368837
+"qtr3",-0.0519453296541583
+"qtr4",-0.0981191655512629
+"game_seconds_remaining",-3.01887974867774e-05
+"score_differential",0.0207070130201511
+"yardline_100",-0.000873017329654802
+"ydstogo",-0.000361855212379774
+"posteam_timeouts_remaining",0.0013125473771072
+"defteam_timeouts_remaining",-0.0261266908464412
+"home_possession",-0.0104067448908056
+"posteam_spread",0.0248685310734434
+"total_line",-0.000748018118100946
+"roof_groupoutdoors",0.00690633812302313
+"roof_groupretractable",0.000333471348311461
