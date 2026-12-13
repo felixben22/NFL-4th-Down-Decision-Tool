@@ -29,7 +29,7 @@
       <label>Minutes left in quarter</label><input id="minutes" type="number" value="10" min="0" max="15">
       <label>Seconds left in quarter</label><input id="seconds" type="number" value="0" min="0" max="59">
       <label>Possession team's score differential</label><input id="score" type="number" value="0" min="-60" max="60">
-      <label>Yards from opponent goal line</label><input id="yardline" type="number" value="65" min="50" max="99">
+      <label>Yards from opponent goal line</label><input id="yardline" type="number" value="65" min="1" max="100">
       <label>Yards to go</label><input id="distance" type="number" value="2" min="1" max="99">
       <label>Offense timeouts</label><input id="offTimeouts" type="number" value="3" min="0" max="3">
       <label>Defense timeouts</label><input id="defTimeouts" type="number" value="3" min="0" max="3">
@@ -56,7 +56,7 @@
       <h2 style="margin-top:28px">Plays in the selected bin</h2>
       <div class="status" id="playsSummary"></div>
       <div style="overflow:auto;max-height:430px"><table><thead><tr><th>Date</th><th>Teams</th><th>Action</th><th>Description</th></tr></thead><tbody id="playsBody"></tbody></table></div>
-      <p class="note">The historical play table uses fourth-quarter plays from 1999–2025. The calculated nfl4th probability lookup uses 2014–2025, which is the supported range for the fourth-down decision model. Yardline bins are 50–54, 55–69, 70–84, and 85–100 yards from the opponent’s goal line. Time uses two-minute fourth-quarter buckets; score uses exact bins from -3 through 3, then seven-point bins through ±21. This is a static approximation of the full R/Shiny calculator; the exact live nfl4th model remains available in <code>app.R</code>.</p>
+      <p class="note">The historical play table uses fourth-quarter plays from 1999–2025. The calculated nfl4th probability lookup uses 2014–2025, which is the supported range for the fourth-down decision model. Yardline values are assigned to the nearest bin center: 100, 85, 70, 55, 50, 45, 40, 35, 30, 25, 20, 15, 10, 5, or 1 yard from the opponent’s goal line. Time uses two-minute fourth-quarter buckets; score uses exact bins from -3 through 3, then seven-point bins through ±21. This is a static approximation of the full R/Shiny calculator; the exact live nfl4th model remains available in <code>app.R</code>.</p>
     </section>
   </div>
 </main>
@@ -71,7 +71,8 @@ function target() {
   const score = n('score');
   const scoreBin = score >= -3 && score <= 3 ? Math.round(score) : Math.max(-21, Math.min(21, 7*Math.round(score/7)));
   const yardline = n('yardline');
-  const yardlineBin = yardline >= 85 ? 100 : yardline >= 70 ? 85 : yardline >= 55 ? 70 : 50;
+  const yardlineCenters = [100,85,70,55,50,45,40,35,30,25,20,15,10,5,1];
+  const yardlineBin = yardlineCenters.reduce((best, value) => Math.abs(value-yardline) < Math.abs(best-yardline) ? value : best, yardlineCenters[0]);
   return { quarter_bin:4, fourth_time_bin:Math.min(7, Math.floor(sec/120)), score_bin:scoreBin, yardline_bin:yardlineBin, distance_bin: Math.max(1, Math.min(11, n('distance'))), spread_bin: Math.max(-14, Math.min(14, 3*Math.round((n('possession') === 'home' ? n('spread') : -n('spread'))/3))), total_bin: 5*Math.round(n('total')/5), roof_bin: $('roof').value };
 }
 function choose() {

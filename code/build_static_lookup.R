@@ -4,9 +4,10 @@ suppressPackageStartupMessages({ library(nfl4th); library(dplyr); library(jsonli
 options(nflreadr.prefer = "parquet")
 
 seasons <- 2014:2025
+yardline_centers <- c(100, 85, 70, 55, 50, 45, 40, 35, 30, 25, 20, 15, 10, 5, 1)
 source_pbp <- bind_rows(lapply(seasons, function(season) load_4th_pbp(season, fast = TRUE))) %>%
   filter(down == 4, !is.na(posteam), qtr == 4) %>%
-  filter(is.finite(spread_line), is.finite(total_line), is.finite(ydstogo), is.finite(yardline_100), yardline_100 >= 50)
+  filter(is.finite(spread_line), is.finite(total_line), is.finite(ydstogo), is.finite(yardline_100))
 
 offense_is_home <- source_pbp$posteam == source_pbp$home_team
 source_pbp <- source_pbp %>% mutate(
@@ -28,7 +29,7 @@ source_pbp <- source_pbp %>% mutate(
 modeled_pbp <- nfl4th:::add_probs(source_pbp) %>% mutate(
   quarter_bin = 4, fourth_time_bin = pmin(7, floor(quarter_seconds_remaining / 120)),
   score_bin = pmax(-21, pmin(21, ifelse(score_differential >= -3 & score_differential <= 3, score_differential, 7 * round(score_differential / 7)))),
-  yardline_bin = case_when(yardline_100 >= 85 ~ 100, yardline_100 >= 70 ~ 85, yardline_100 >= 55 ~ 70, TRUE ~ 50), distance_bin = pmin(11, pmax(1, ydstogo)),
+  yardline_bin = vapply(yardline_100, function(value) yardline_centers[which.min(abs(yardline_centers - value))], numeric(1)), distance_bin = pmin(11, pmax(1, ydstogo)),
   spread_bin = pmax(-14, pmin(14, 3 * round(posteam_spread / 3))), total_bin = 5 * round(total_line / 5), roof_bin = model_roof,
   action = case_when(play_type_nfl == "PUNT" ~ "Punt", play_type_nfl == "FIELD_GOAL" ~ "Field goal", play_type_nfl %in% c("PASS", "RUSH", "SACK", "INTERCEPTION") ~ "Go for it", TRUE ~ "Other")
 )
@@ -43,12 +44,12 @@ lookup <- modeled_pbp %>% group_by(quarter_bin, fourth_time_bin, score_bin, yard
 history <- bind_rows(lapply(1999:2025, function(season) {
   read_parquet(file.path("data", "pbp", paste0("play_by_play_", season, ".parquet")), col_select = c("season", "season_type", "down", "qtr", "posteam", "home_team", "away_team", "yardline_100", "ydstogo", "score_differential", "quarter_seconds_remaining", "spread_line", "total_line", "roof", "game_date", "week", "game_id", "play_id", "defteam", "play_type_nfl", "desc"))
 })) %>%
-  filter(down == 4, qtr == 4, !is.na(posteam), is.finite(yardline_100), yardline_100 >= 50) %>%
+  filter(down == 4, qtr == 4, !is.na(posteam), is.finite(yardline_100)) %>%
   mutate(
     quarter_bin = 4,
     fourth_time_bin = pmin(7, floor(quarter_seconds_remaining / 120)),
     score_bin = pmax(-21, pmin(21, ifelse(score_differential >= -3 & score_differential <= 3, score_differential, 7 * round(score_differential / 7)))),
-    yardline_bin = case_when(yardline_100 >= 85 ~ 100, yardline_100 >= 70 ~ 85, yardline_100 >= 55 ~ 70, TRUE ~ 50),
+    yardline_bin = vapply(yardline_100, function(value) yardline_centers[which.min(abs(yardline_centers - value))], numeric(1)),
     distance_bin = pmin(11, pmax(1, ydstogo)),
     posteam_spread = ifelse(posteam == home_team, spread_line, -spread_line),
     spread_bin = ifelse(is.finite(posteam_spread), pmax(-14, pmin(14, 3 * round(posteam_spread / 3))), NA),
