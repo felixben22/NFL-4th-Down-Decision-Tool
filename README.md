@@ -1,5 +1,7 @@
-# NFL-4th-Down-Decision-Tool
+# NFL-4th-Down-4th-Quarter-Decision-Tool
 Tool that determines whether or not to go for it on 4th down in the NFL
+
+https://felixben22.github.io/NFL-4th-Down-Decision-Tool/
 
 ## nflverse setup
 
