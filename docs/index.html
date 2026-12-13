@@ -25,14 +25,11 @@
     <section class="panel">
       <h2>Game situation</h2>
       <label>Possession</label><select id="possession"><option value="home">Home team</option><option value="away">Away team</option></select>
-      <label>Quarter</label><select id="quarter"><option selected>4</option></select>
       <label>Minutes left in quarter</label><input id="minutes" type="number" value="10" min="0" max="15">
       <label>Seconds left in quarter</label><input id="seconds" type="number" value="0" min="0" max="59">
       <label>Possession team's score differential</label><input id="score" type="number" value="0" min="-60" max="60">
       <label>Yards from opponent goal line</label><input id="yardline" type="number" value="65" min="1" max="100">
       <label>Yards to go</label><input id="distance" type="number" value="2" min="1" max="99">
-      <label>Offense timeouts</label><input id="offTimeouts" type="number" value="3" min="0" max="3">
-      <label>Defense timeouts</label><input id="defTimeouts" type="number" value="3" min="0" max="3">
       <label>Home-team spread</label><input id="spread" type="number" value="0" step="0.5">
       <label>Over/under total</label><input id="total" type="number" value="43" step="0.5">
       <label>Stadium</label><select id="roof"><option value="outdoors">Outdoors</option><option value="dome">Dome</option><option value="retractable">Retractable roof</option></select>
@@ -67,7 +64,7 @@ const n = id => Number($(id).value);
 const pct = x => `${(100*x).toFixed(1)}%`;
 const signed = x => `${x >= 0 ? '+' : ''}${x.toFixed(1)}`;
 function target() {
-  const q = n('quarter'), sec = n('minutes')*60+n('seconds');
+  const sec = n('minutes')*60+n('seconds');
   const score = n('score');
   const scoreBin = score >= -3 && score <= 3 ? Math.round(score) : Math.max(-21, Math.min(21, 7*Math.round(score/7)));
   const yardline = n('yardline');
