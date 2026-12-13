@@ -65,7 +65,8 @@ function target() {
   const yardline = n('yardline');
   const yardlineCenters = [100,85,70,55,50,45,40,35,30,25,20,15,10,5,1];
   const yardlineBin = yardlineCenters.reduce((best, value) => Math.abs(value-yardline) < Math.abs(best-yardline) ? value : best, yardlineCenters[0]);
-  return { quarter_bin:4, fourth_time_bin:Math.min(7, Math.floor(sec/120)), score_bin:scoreBin, yardline_bin:yardlineBin, distance_bin: Math.max(1, Math.min(11, n('distance'))) };
+  const timeBin = sec < 120 ? Math.floor(sec/30) : 4 + Math.floor((sec-120)/120);
+  return { quarter_bin:4, fourth_time_bin:timeBin, score_bin:scoreBin, yardline_bin:yardlineBin, distance_bin: Math.max(1, Math.min(11, n('distance'))) };
 }
 function choose() {
   const t=target(); let rows=lookup.filter(r=>[r.go_wp,r.punt_wp,r.fg_wp].every(Number.isFinite));

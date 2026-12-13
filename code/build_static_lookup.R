@@ -27,7 +27,7 @@ source_pbp <- source_pbp %>% mutate(
 ) %>% select(-any_of(c("go_boost", "go_wp", "punt_wp", "fg_wp", "boot_pct", "boot_go_pct", "go_boost_lo", "go_boost_hi")))
 
 modeled_pbp <- nfl4th:::add_probs(source_pbp) %>% mutate(
-  quarter_bin = 4, fourth_time_bin = pmin(7, floor(quarter_seconds_remaining / 120)),
+  quarter_bin = 4, fourth_time_bin = ifelse(quarter_seconds_remaining < 120, floor(quarter_seconds_remaining / 30), 4 + floor((quarter_seconds_remaining - 120) / 120)),
   score_bin = pmax(-21, pmin(21, ifelse(score_differential >= -3 & score_differential <= 3, score_differential, 7 * round(score_differential / 7)))),
   yardline_bin = vapply(yardline_100, function(value) yardline_centers[which.min(abs(yardline_centers - value))], numeric(1)), distance_bin = pmin(11, pmax(1, ydstogo)),
   spread_bin = pmax(-14, pmin(14, 3 * round(posteam_spread / 3))), total_bin = 5 * round(total_line / 5), roof_bin = model_roof,
@@ -47,7 +47,7 @@ history <- bind_rows(lapply(1999:2025, function(season) {
   filter(down == 4, qtr == 4, !is.na(posteam), is.finite(yardline_100)) %>%
   mutate(
     quarter_bin = 4,
-    fourth_time_bin = pmin(7, floor(quarter_seconds_remaining / 120)),
+    fourth_time_bin = ifelse(quarter_seconds_remaining < 120, floor(quarter_seconds_remaining / 30), 4 + floor((quarter_seconds_remaining - 120) / 120)),
     score_bin = pmax(-21, pmin(21, ifelse(score_differential >= -3 & score_differential <= 3, score_differential, 7 * round(score_differential / 7)))),
     yardline_bin = vapply(yardline_100, function(value) yardline_centers[which.min(abs(yardline_centers - value))], numeric(1)),
     distance_bin = pmin(11, pmax(1, ydstogo)),
