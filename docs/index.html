@@ -25,11 +25,11 @@
     <section class="panel">
       <h2>Game situation</h2>
       <label>Possession</label><select id="possession"><option value="home">Home team</option><option value="away">Away team</option></select>
-      <label>Quarter</label><select id="quarter"><option>1</option><option selected>2</option><option>3</option><option>4</option></select>
+      <label>Quarter</label><select id="quarter"><option selected>4</option></select>
       <label>Minutes left in quarter</label><input id="minutes" type="number" value="10" min="0" max="15">
       <label>Seconds left in quarter</label><input id="seconds" type="number" value="0" min="0" max="59">
       <label>Possession team's score differential</label><input id="score" type="number" value="0" min="-60" max="60">
-      <label>Yards from opponent goal line</label><input id="yardline" type="number" value="45" min="1" max="99">
+      <label>Yards from opponent goal line</label><input id="yardline" type="number" value="65" min="50" max="99">
       <label>Yards to go</label><input id="distance" type="number" value="2" min="1" max="99">
       <label>Offense timeouts</label><input id="offTimeouts" type="number" value="3" min="0" max="3">
       <label>Defense timeouts</label><input id="defTimeouts" type="number" value="3" min="0" max="3">
@@ -56,7 +56,7 @@
       <h2 style="margin-top:28px">Plays in the selected bin</h2>
       <div class="status" id="playsSummary"></div>
       <div style="overflow:auto;max-height:430px"><table><thead><tr><th>Date</th><th>Teams</th><th>Action</th><th>Description</th></tr></thead><tbody id="playsBody"></tbody></table></div>
-      <p class="note">The model lookup uses every usable fourth-down point from 2014–2025 in each exact model bin. The historical-play table uses the same quarter/time, score, field-position, and distance bin across all years; spread, total, and stadium remain part of the model calculation. Time is grouped by quarter, with two-minute buckets in the fourth quarter. Score uses exact bins from -3 through 3, then seven-point bins through ±21. This is a static approximation of the full R/Shiny calculator; the exact live nfl4th model remains available in <code>app.R</code>.</p>
+      <p class="note">This version uses only fourth-quarter plays from 2014–2025. Yardline bins are 50–54, 55–69, 70–84, and 85–100 yards from the opponent’s goal line. Time uses two-minute fourth-quarter buckets; score uses exact bins from -3 through 3, then seven-point bins through ±21. This is a static approximation of the full R/Shiny calculator; the exact live nfl4th model remains available in <code>app.R</code>.</p>
     </section>
   </div>
 </main>
@@ -70,7 +70,9 @@ function target() {
   const q = n('quarter'), sec = n('minutes')*60+n('seconds');
   const score = n('score');
   const scoreBin = score >= -3 && score <= 3 ? Math.round(score) : Math.max(-21, Math.min(21, 7*Math.round(score/7)));
-  return { quarter_bin:q, fourth_time_bin:q === 4 ? Math.min(7, Math.floor(sec/120)) : 0, score_bin:scoreBin, yardline_bin: Math.max(5, Math.min(95, 5*Math.round(n('yardline')/5))), distance_bin: Math.max(1, Math.min(11, n('distance'))), spread_bin: Math.max(-14, Math.min(14, 3*Math.round((n('possession') === 'home' ? n('spread') : -n('spread'))/3))), total_bin: 5*Math.round(n('total')/5), roof_bin: $('roof').value };
+  const yardline = n('yardline');
+  const yardlineBin = yardline >= 85 ? 100 : yardline >= 70 ? 85 : yardline >= 55 ? 70 : 50;
+  return { quarter_bin:4, fourth_time_bin:Math.min(7, Math.floor(sec/120)), score_bin:scoreBin, yardline_bin:yardlineBin, distance_bin: Math.max(1, Math.min(11, n('distance'))), spread_bin: Math.max(-14, Math.min(14, 3*Math.round((n('possession') === 'home' ? n('spread') : -n('spread'))/3))), total_bin: 5*Math.round(n('total')/5), roof_bin: $('roof').value };
 }
 function choose() {
   const t=target(); let rows=lookup.filter(r=>r.roof_bin===t.roof_bin && [r.go_wp,r.punt_wp,r.fg_wp].every(Number.isFinite)); if(!rows.length) rows=lookup.filter(r=>[r.go_wp,r.punt_wp,r.fg_wp].every(Number.isFinite));

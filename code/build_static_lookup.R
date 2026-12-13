@@ -5,8 +5,8 @@ options(nflreadr.prefer = "parquet")
 
 seasons <- 2014:2025
 source_pbp <- bind_rows(lapply(seasons, function(season) load_4th_pbp(season, fast = TRUE))) %>%
-  filter(season_type == "REG", down == 4, !is.na(posteam), qtr <= 4) %>%
-  filter(is.finite(spread_line), is.finite(total_line), is.finite(ydstogo), is.finite(yardline_100))
+  filter(season_type == "REG", down == 4, !is.na(posteam), qtr == 4) %>%
+  filter(is.finite(spread_line), is.finite(total_line), is.finite(ydstogo), is.finite(yardline_100), yardline_100 >= 50)
 
 offense_is_home <- source_pbp$posteam == source_pbp$home_team
 source_pbp <- source_pbp %>% mutate(
@@ -26,9 +26,9 @@ source_pbp <- source_pbp %>% mutate(
 ) %>% select(-any_of(c("go_boost", "go_wp", "punt_wp", "fg_wp", "boot_pct", "boot_go_pct", "go_boost_lo", "go_boost_hi")))
 
 modeled_pbp <- nfl4th:::add_probs(source_pbp) %>% mutate(
-  quarter_bin = qtr, fourth_time_bin = ifelse(qtr == 4, pmin(7, floor(quarter_seconds_remaining / 120)), 0),
+  quarter_bin = 4, fourth_time_bin = pmin(7, floor(quarter_seconds_remaining / 120)),
   score_bin = pmax(-21, pmin(21, ifelse(score_differential >= -3 & score_differential <= 3, score_differential, 7 * round(score_differential / 7)))),
-  yardline_bin = pmax(5, pmin(95, 5 * round(yardline_100 / 5))), distance_bin = pmin(11, pmax(1, ydstogo)),
+  yardline_bin = case_when(yardline_100 >= 85 ~ 100, yardline_100 >= 70 ~ 85, yardline_100 >= 55 ~ 70, TRUE ~ 50), distance_bin = pmin(11, pmax(1, ydstogo)),
   spread_bin = pmax(-14, pmin(14, 3 * round(posteam_spread / 3))), total_bin = 5 * round(total_line / 5), roof_bin = model_roof,
   action = case_when(play_type_nfl == "PUNT" ~ "Punt", play_type_nfl == "FIELD_GOAL" ~ "Field goal", play_type_nfl %in% c("PASS", "RUSH", "SACK", "INTERCEPTION") ~ "Go for it", TRUE ~ "Other")
 )
